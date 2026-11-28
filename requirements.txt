@@ -1,0 +1,10 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+fastapi
+uvicorn[standard]
+transformers
+torch
+sentencepiece
+sacrebleu
+rouge-score
+sqlglot
+pydantic

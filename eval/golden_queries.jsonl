@@ -1,0 +1,5 @@
+{"question": "how many commits did ayush make?", "expected_sql": "SELECT COUNT(*) FROM commits WHERE author = 'ayush'"}
+{"question": "which file has the lowest test coverage?", "expected_sql": "SELECT path FROM files ORDER BY test_coverage ASC LIMIT 1"}
+{"question": "how many files changed in total across all commits?", "expected_sql": "SELECT SUM(files_changed) FROM commits"}
+{"question": "list all commit messages by priya", "expected_sql": "SELECT message FROM commits WHERE author = 'priya'"}
+{"question": "which module has the most changed files?", "expected_sql": "SELECT module, SUM(times_changed) AS total FROM files GROUP BY module ORDER BY total DESC LIMIT 1"}

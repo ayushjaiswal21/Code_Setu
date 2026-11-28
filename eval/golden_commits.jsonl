@@ -1,0 +1,5 @@
+{"diff": "diff --git a/auth.py b/auth.py\n-def login(user):\n-    return db.query(user)\n+def login(user, password):\n+    if not verify(password):\n+        raise AuthError\n+    return db.query(user)", "reference": "Add password verification to login"}
+{"diff": "diff --git a/utils.py b/utils.py\n-def add(a, b):\n-    return a + b\n+def add(a, b):\n+    return a + b if isinstance(a, int) else None", "reference": "Guard add() against non-integer input"}
+{"diff": "diff --git a/api.py b/api.py\n+@app.get('/health')\n+def health():\n+    return {'status': 'ok'}", "reference": "Add health check endpoint"}
+{"diff": "diff --git a/cache.py b/cache.py\n-TTL = 60\n+TTL = 300", "reference": "Increase cache TTL to 300 seconds"}
+{"diff": "diff --git a/parser.py b/parser.py\n-    return json.loads(raw)\n+    try:\n+        return json.loads(raw)\n+    except ValueError:\n+        return {}", "reference": "Handle invalid JSON in parser by returning empty dict"}
