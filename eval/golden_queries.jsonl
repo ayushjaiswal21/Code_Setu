@@ -3,3 +3,8 @@
 {"question": "how many files changed in total across all commits?", "expected_sql": "SELECT SUM(files_changed) FROM commits"}
 {"question": "list all commit messages by priya", "expected_sql": "SELECT message FROM commits WHERE author = 'priya'"}
 {"question": "which module has the most changed files?", "expected_sql": "SELECT module, SUM(times_changed) AS total FROM files GROUP BY module ORDER BY total DESC LIMIT 1"}
+{"question": "which author made the most commits?", "expected_sql": "SELECT author FROM commits GROUP BY author ORDER BY COUNT(*) DESC LIMIT 1"}
+{"question": "how many commits mention fix in the message?", "expected_sql": "SELECT COUNT(*) FROM commits WHERE message LIKE '%fix%'"}
+{"question": "what is the average test coverage across all files?", "expected_sql": "SELECT AVG(test_coverage) FROM files"}
+{"question": "how many files are in the eval module?", "expected_sql": "SELECT COUNT(*) FROM files WHERE module = 'eval'"}
+{"question": "which commit changed the most files?", "expected_sql": "SELECT message FROM commits ORDER BY files_changed DESC LIMIT 1"}
