@@ -1,21 +1,29 @@
 # Eval Results
 
-Run on 2026-11-29, CPU only, n=5 golden examples each (tiny set — see note below).
+Run on 2026-11-29, CPU only. Summarizer: n=100, real CommitBench TEST-split sample
+(`eval/build_golden_commits.py`, seed=42, no overlap with the Kaggle fine-tune's train
+data). SQL: n=5, hand-written (still too small — see note below).
 
-| Feature | Metric | Pretrained baseline | Our fine-tune | GPT-4o |
+| Feature | Metric | Pretrained baseline | Our fine-tune | Claude (strong LLM baseline) |
 |---|---|---|---|---|
-| Commit summarizer | BLEU | 3.02 | - | - |
-| Commit summarizer | ROUGE-L | 0.232 | - | - |
-| Text-to-SQL | Execution accuracy | 20.0% (1/5) | - | - |
+| Commit summarizer | BLEU | 2.59 (n=100) | pending (Kaggle run) | - |
+| Commit summarizer | ROUGE-L | 0.145 (n=100) | pending (Kaggle run) | - |
+| Text-to-SQL | Execution accuracy | 20.0% (1/5) | pending | - |
+
+(Using Claude, not GPT-4o, as the strong-LLM comparison point — we have free access to
+it in this session, so it's the honest zero-cost choice; GPT-4o would need a paid API key.)
 
 ## Notes
 
-- **Commit summarizer**: `Nicolassuez/t5-small-commitbench` produces on-topic but
-  low-overlap summaries on our toy diffs (e.g. "Added AuthError to auth.py" vs
-  reference "Add password verification to login") — plausible but not lexically
-  close, which is exactly why BLEU/ROUGE alone understate quality (see
-  `research/eval-harness.md` — BERTScore/LLM-judge recommended as a second axis).
-  `no_repeat_ngram_size=3` was required to stop degenerate token-repetition loops.
+- **Commit summarizer baseline is genuinely weak (BLEU 2.59)**: `Nicolassuez/t5-small-commitbench`
+  gets the general topic right but rarely matches reference phrasing closely (earlier
+  5-example toy set showed BLEU 3.02 — the real 100-sample number is lower, as expected
+  for a representative rather than cherry-picked set). This is exactly why BLEU/ROUGE
+  alone understate quality (see `research/eval-harness.md` — BERTScore/LLM-judge
+  recommended as a second axis, not yet implemented). `no_repeat_ngram_size=3` was
+  required to stop degenerate token-repetition loops. **Fine-tuning on CommitBench
+  ourselves (training/train_kernel.py, running on Kaggle) is the next real lever** —
+  blocked right now on Kaggle phone verification enabling internet access on kernels.
 
 - **Text-to-SQL**: `cssupport/t5-small-awesome-text-to-sql` struggles with our
   2-table schema — it frequently picks the wrong table for a column or invents
