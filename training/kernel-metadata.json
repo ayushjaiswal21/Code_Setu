@@ -1,0 +1,14 @@
+{
+  "id": "ayushjaiswal18/codesetu-finetune-codet5",
+  "title": "codesetu-finetune-codet5",
+  "code_file": "train_kernel.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

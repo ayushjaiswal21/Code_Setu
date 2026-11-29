@@ -25,9 +25,24 @@ free Kaggle GPU for training, solo builder, want a real eval harness).
 - Summarizer baseline switched to `Nicolassuez/t5-small-commitbench` (was a generic code
   summarizer, not commit-message-specific).
 - `sqlglot`-based validation (read-only, known-tables-only) added before any SQL executes.
+- `no_repeat_ngram_size=3` on both generate() calls (pretrained checkpoints were producing
+  degenerate repeated-token output without it).
+- Real 100-example golden set (`eval/build_golden_commits.py`) sampled from CommitBench's
+  TEST split, replacing the hand-written 5-example one — see `eval/RESULTS.md` for numbers.
+- `@spaces.GPU` decorator on the Gradio Space entry point (ZeroGPU hardware requires it;
+  free plan can't downgrade off ZeroGPU once assigned).
+- Fine-tuning CodeT5-small on CommitBench train split, running on Kaggle T4
+  (`training/train_kernel.py`, pushed via Kaggle API).
+
+## Decided against (and why)
+- **Issue/PR context injection**: CommitBench has no issue/PR-title field, so a model
+  fine-tuned on it can't learn to use extra context in the prompt — prepending it anyway
+  would be a no-op at best (like the current Hinglish prefix), dead plumbing at worst.
+  Revisit only if we add a dataset that actually pairs diffs with issue context.
 
 ## Not yet applied (next steps)
-- Issue/PR context injection into the summarizer prompt.
 - chrF++ metric path for Hinglish eval once Hinglish fine-tune exists.
-- CommitBench-based golden set to replace the hand-written 5-example one in `eval/`.
-- Fine-tuning run itself (`training/finetune_codet5_commitbench.md`).
+- Hinglish synthetic-CommitBench fine-tune (needs a free local translation step or a
+  second Kaggle job -- not started yet, no GPU-free way to do this on the dev machine).
+- Swap `backend/summarizer.py` to the Kaggle-trained checkpoint once it's done + beats
+  baseline on `eval/golden_commits.jsonl`.
