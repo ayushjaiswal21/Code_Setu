@@ -1,3 +1,14 @@
+---
+title: CodeSetu
+emoji: 🌉
+colorFrom: blue
+colorTo: purple
+sdk: gradio
+sdk_version: 6.32.0
+app_file: app.py
+pinned: false
+---
+
 # CodeSetu
 
 A multilingual AI developer assistant that bridges code and natural language (English or Hinglish).
