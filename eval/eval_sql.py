@@ -2,13 +2,12 @@
 the same rows as the expected SQL, against db/metrics.db (not a string match --
 different SQL can be equally correct)."""
 import json
-import sqlite3
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from backend.text_to_sql import _generate_sql, _run_sql
+from backend.text_to_sql import _run_sql, ask
 
 GOLDEN_PATH = Path(__file__).parent / "golden_queries.jsonl"
 
@@ -23,8 +22,8 @@ def main():
             print(f"  [golden set bug] expected_sql failed: {expected_err}")
             continue
 
-        generated_sql = _generate_sql(ex["question"])
-        got_rows, _, got_err = _run_sql(generated_sql)
+        result = ask(ex["question"])
+        generated_sql, got_rows, got_err = result["sql"], result["rows"], result["error"]
 
         is_match = not got_err and set(map(tuple, got_rows)) == set(map(tuple, expected_rows))
         correct += is_match

@@ -7,4 +7,6 @@ sentencepiece
 sacrebleu
 rouge-score
 sqlglot
+tiktoken
+protobuf
 pydantic

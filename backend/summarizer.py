@@ -27,5 +27,5 @@ def summarize_diff(diff_text: str, lang: str = "en") -> str:
     tokenizer, model = _load()
     prompt = HINGLISH_PREFIX.get(lang, "") + diff_text
     inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=512)
-    output_ids = model.generate(**inputs, max_length=64, num_beams=4)
+    output_ids = model.generate(**inputs, max_length=64, num_beams=4, no_repeat_ngram_size=3)
     return tokenizer.decode(output_ids[0], skip_special_tokens=True)

@@ -32,10 +32,13 @@ def _load():
 def _generate_sql(question: str, error_hint: str = "") -> str:
     tokenizer, model = _load()
     prompt = f"tables:\n{SCHEMA}\nquery for: {question}"
+    # shortcut: this small model echoes error text as a literal SQL value if we
+    # include it verbatim, so the retry just re-asks rather than naming the error.
+    # upgrade: use a larger instruction-tuned model that can actually use the hint.
     if error_hint:
-        prompt += f"\n(previous SQL failed with: {error_hint}, fix it)"
+        prompt += "\n(the previous SQL was invalid, try a different query)"
     inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=512)
-    output_ids = model.generate(**inputs, max_length=128, num_beams=4)
+    output_ids = model.generate(**inputs, max_length=128, num_beams=4, no_repeat_ngram_size=3)
     return tokenizer.decode(output_ids[0], skip_special_tokens=True)
 
 
