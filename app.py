@@ -1,6 +1,7 @@
 """Hugging Face Space entry point (Gradio SDK -- free tier, no card verification
 needed, unlike Docker Spaces). Reuses the same backend/ pipeline as the FastAPI app."""
 import gradio as gr
+import spaces
 
 import db.seed
 from backend.main import process
@@ -8,6 +9,10 @@ from backend.main import process
 db.seed.main()  # ensures db/metrics.db exists on a fresh Space instance
 
 
+@spaces.GPU  # shortcut: this Space's hardware tier is ZeroGPU (can't downgrade on
+# free plan); decorator is required for ZeroGPU startup even though our CPU-sized
+# models don't need the GPU -- upgrade: move model/inputs to .to("cuda") if the
+# free GPU window ever matters for latency.
 def run(text: str, lang: str) -> str:
     result = process(text, "hi" if lang == "Hinglish" else "en")
     if result["intent"] == "summarize":

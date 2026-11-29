@@ -2,6 +2,7 @@
 fastapi
 uvicorn[standard]
 gradio
+spaces
 transformers
 torch
 sentencepiece
