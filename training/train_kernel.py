@@ -9,7 +9,16 @@ import random
 import subprocess
 import sys
 
-subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "sacrebleu", "rouge-score"])
+subprocess.check_call(
+    [
+        sys.executable, "-m", "pip", "install", "-q",
+        "sacrebleu", "rouge-score",
+        # shortcut: Kaggle's preinstalled transformers/tokenizers combo breaks
+        # RobertaTokenizer.add_tokens (TypeError on List[str|AddedToken]); pin a
+        # known-compatible pair rather than chase the exact Kaggle image version.
+        "transformers==4.46.3", "tokenizers==0.20.3",
+    ]
+)
 
 from datasets import load_dataset
 from transformers import (
