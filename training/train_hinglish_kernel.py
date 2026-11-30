@@ -41,7 +41,7 @@ from indic_transliteration.sanscript import transliterate
 BASE_MODEL = "ayushjaiswal18/codesetu-codet5-small-commitbench"
 MT_MODEL = "Helsinki-NLP/opus-mt-en-hi"
 ENGLISH_N = 20_000
-HINGLISH_N = 3_000
+HINGLISH_N = 10_000
 MAX_SOURCE_LEN = 256
 MAX_TARGET_LEN = 32
 OUT_DIR = "/kaggle/working/codesetu-codet5-small-commitbench-hinglish"
@@ -157,7 +157,7 @@ def main():
     args = Seq2SeqTrainingArguments(
         output_dir=OUT_DIR,
         per_device_train_batch_size=16,
-        num_train_epochs=2,
+        num_train_epochs=4,
         learning_rate=3e-5,
         logging_steps=200,
         save_strategy="epoch",

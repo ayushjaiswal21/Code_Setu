@@ -59,6 +59,16 @@ OUR_GOLDEN_QUERIES = [
     {"question": "what is the average test coverage across all files?", "expected_sql": "SELECT AVG(test_coverage) FROM files"},
     {"question": "how many files are in the eval module?", "expected_sql": "SELECT COUNT(*) FROM files WHERE module = 'eval'"},
     {"question": "which commit changed the most files?", "expected_sql": "SELECT message FROM commits ORDER BY files_changed DESC LIMIT 1"},
+    {"question": "how many commits happened in october 2026?", "expected_sql": "SELECT COUNT(*) FROM commits WHERE date LIKE '2026-10%'"},
+    {"question": "what is the highest test coverage among files?", "expected_sql": "SELECT MAX(test_coverage) FROM files"},
+    {"question": "which files have coverage below 0.8?", "expected_sql": "SELECT path FROM files WHERE test_coverage < 0.8"},
+    {"question": "how many distinct authors are there?", "expected_sql": "SELECT COUNT(DISTINCT author) FROM commits"},
+    {"question": "what is the earliest commit date?", "expected_sql": "SELECT MIN(date) FROM commits"},
+    {"question": "how many times has backend/main.py changed?", "expected_sql": "SELECT times_changed FROM files WHERE path = 'backend/main.py'"},
+    {"question": "which commits were made by rahul?", "expected_sql": "SELECT message FROM commits WHERE author = 'rahul'"},
+    {"question": "how many modules are there?", "expected_sql": "SELECT COUNT(DISTINCT module) FROM files"},
+    {"question": "how many files are tracked in total?", "expected_sql": "SELECT COUNT(*) FROM files"},
+    {"question": "how many commits have more than 2 files changed?", "expected_sql": "SELECT COUNT(*) FROM commits WHERE files_changed > 2"},
 ]
 
 
@@ -117,7 +127,7 @@ def main():
     args = Seq2SeqTrainingArguments(
         output_dir=OUT_DIR,
         per_device_train_batch_size=16,
-        num_train_epochs=8,
+        num_train_epochs=15,
         learning_rate=5e-5,
         logging_steps=200,
         save_strategy="epoch",
