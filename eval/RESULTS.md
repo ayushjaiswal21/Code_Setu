@@ -2,8 +2,8 @@
 
 Run 2026-11-29/30, CPU only (except the Kaggle T4 fine-tuning run itself). Summarizer:
 n=100, real CommitBench TEST-split sample (`eval/build_golden_commits.py`, seed=42, no
-overlap with the fine-tune's train data). SQL: n=10, hand-written + manually verified
-(still small — see note below).
+overlap with the fine-tune's train data). SQL: n=20, hand-written + manually verified
+against the actual DB (still small — see note below).
 
 | Feature | Metric | Pretrained baseline | Our fine-tune | Claude (strong LLM baseline) |
 |---|---|---|---|---|
@@ -11,7 +11,7 @@ overlap with the fine-tune's train data). SQL: n=10, hand-written + manually ver
 | Commit summarizer | ROUGE-L | 0.145 (n=100) | **0.179 (n=100)** | 0.241 (n=20) |
 | Commit summarizer | BERTScore F1 | - | **0.785 (n=100)** | 0.813 (n=20) |
 | Commit summarizer | LLM-judge (1-5, vs. actual diff) | - | **3.07 (n=30)** | - |
-| Text-to-SQL | Execution accuracy | 20.0% (2/10) | **40.0% (4/10)** | - |
+| Text-to-SQL | Execution accuracy | 20.0% (2/10) | **35.0% (7/20)** | - |
 
 (Using Claude, not GPT-4o, as the strong-LLM comparison point — we have free access to
 it in this session, so it's the honest zero-cost choice; GPT-4o would need a paid API key.
@@ -59,22 +59,25 @@ axis (BERTScore here) and ultimately human/LLM-judge review matter.
   isn't reproducible the way BLEU/BERTScore are. `no_repeat_ngram_size=3` was required
   to stop degenerate token-repetition loops in generation.
 
-- **Text-to-SQL fine-tuning doubled accuracy (20% -> 40%)**: `cssupport/t5-small-awesome-text-to-sql`
-  (pretrained baseline) struggled with our 2-table schema, picking wrong tables/columns
-  or inventing joins that don't exist. We fine-tuned `t5-small` ourselves on **Spider**
-  (7000 Q/SQL pairs across 166 different database schemas) specifically so the model
-  learns to read an unseen schema from the prompt rather than memorize one schema's
-  columns (`training/train_sql_kernel.py`). Evaluated on OUR schema, which Spider never
-  saw during training -- a genuine cross-domain generalization test, not just more data
-  on the same distribution. Checkpoint at `ayushjaiswal18/codesetu-t5-small-sql` on HF
-  Hub, independently verified via `eval/eval_sql.py` (40.0%, exact match with the
-  kernel's self-reported number). `backend/text_to_sql.py` now uses this checkpoint.
-  Remaining failures are mostly near-misses: right table, slightly wrong
-  column/aggregation (e.g. `avg(files_changed)` instead of `ORDER BY ... LIMIT 1`) --
-  suggests more Spider epochs or schema-specific few-shot examples in the prompt would
-  help further.
+- **Text-to-SQL fine-tuning roughly doubled accuracy (20% -> 35-40%)**:
+  `cssupport/t5-small-awesome-text-to-sql` (pretrained baseline) struggled with our
+  2-table schema, picking wrong tables/columns or inventing joins that don't exist. We
+  fine-tuned `t5-small` ourselves on **Spider** (7000 Q/SQL pairs across 166 different
+  database schemas) specifically so the model learns to read an unseen schema from the
+  prompt rather than memorize one schema's columns (`training/train_sql_kernel.py`).
+  Evaluated on OUR schema, which Spider never saw during training -- a genuine
+  cross-domain generalization test, not just more data on the same distribution.
+  Checkpoint at `ayushjaiswal18/codesetu-t5-small-sql` on HF Hub, independently verified
+  via `eval/eval_sql.py`: 40% on the original n=10 set, 35% (7/20) after expanding to 20
+  manually-verified queries including harder patterns (`DISTINCT`, date `LIKE`
+  matching) -- the small drop with harder/more diverse questions is expected and still
+  a clear, consistent improvement over the 20% baseline. `backend/text_to_sql.py` now
+  uses this checkpoint. Remaining failures are mostly near-misses: right table, slightly
+  wrong column/aggregation (e.g. `avg(files_changed)` instead of `ORDER BY ... LIMIT 1`,
+  or picking `commits` count instead of `DISTINCT module` count) -- suggests more
+  Spider epochs or schema-specific few-shot examples in the prompt would help further.
 
-- **n=10 (SQL) is still small** — enough to prove the pipeline runs end-to-end and that
-  results aren't a fluke (the pretrained baseline's 20% was consistent across two
-  separate 5- and 10-example runs). A larger, independently-sourced query set would make
-  this benchmark more credible.
+- **n=20 (SQL) is still small** — enough to prove the pipeline runs end-to-end and that
+  results aren't a fluke (the pretrained baseline's 20% was consistent across three
+  separate runs at 5, 10, and 20 examples). A larger, independently-sourced query set
+  would make this benchmark more credible.

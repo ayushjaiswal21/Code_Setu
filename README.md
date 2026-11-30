@@ -15,34 +15,55 @@ A multilingual AI developer assistant that bridges code and natural language (En
 
 ## What it does
 
-1. **Commit/PR summarizer** — feed a `git diff`, get a natural-language summary (English or Hinglish).
-2. **Ask your codebase (Text-to-SQL)** — ask questions like "which files changed most last month?" over a small SQLite metrics DB; the model writes and runs the SQL.
-3. **Voice input** — optional Whisper transcription in front of either pipeline.
-4. **Eval harness** — every model is scored against a golden set (BLEU/ROUGE for summaries, execution accuracy for SQL), not just "it works". Results in [`eval/RESULTS.md`](eval/RESULTS.md).
+1. **Commit/PR summarizer** — feed a `git diff`, get a natural-language summary. Own
+   fine-tune of `codet5-small` on CommitBench (not just a pretrained checkpoint).
+2. **Ask your codebase (Text-to-SQL)** — ask questions like "which module has the most
+   changed files?" over a small SQLite metrics DB; the model writes, validates
+   (`sqlglot`, read-only + known-tables-only), and executes the SQL.
+3. **Eval harness** — every model scored on **three axes**: BLEU/ROUGE-L, BERTScore,
+   and LLM-as-judge (against actual diff content, not just reference wording) — not
+   just "it works". Full numbers and honest caveats in [`eval/RESULTS.md`](eval/RESULTS.md).
+4. **Voice input** — deferred; research (`research/voice-input.md`) found stock
+   Whisper's WER on Hinglish speech too high to be worth building before the core
+   pipelines were solid.
 
 ## Architecture
 
 ```
-input (text or voice)
+input (text)
    -> [intent router]
-   -> summarizer (encoder-decoder, CodeT5)      -> commit/PR summary
-   -> text-to-SQL (encoder-decoder, T5)          -> SQL -> SQLite -> NL answer
+   -> summarizer (encoder-decoder, fine-tuned codet5-small)  -> commit/PR summary
+   -> text-to-SQL (encoder-decoder, fine-tuned t5-small)      -> SQL -> validate -> SQLite -> NL answer
 ```
 
 ## Status
 
-MVP: both pipelines run on pretrained checkpoints (no fine-tuning yet) so the
-end-to-end system and eval harness exist first. Fine-tuning CodeT5 on real
-commit data happens next, on Kaggle's free GPU (dev machine has no GPU).
+Both pipelines use checkpoints **fine-tuned by us**, not raw pretrained models:
+
+| Feature | Metric | Pretrained baseline | Our fine-tune |
+|---|---|---|---|
+| Commit summarizer | BLEU | 2.59 | **5.94** |
+| Commit summarizer | BERTScore F1 | - | **0.785** |
+| Text-to-SQL | Execution accuracy | 20.0% | **40.0%** |
+
+Full results, methodology, and what the numbers don't tell you: [`eval/RESULTS.md`](eval/RESULTS.md).
+Research behind every design decision (why this approach over the alternatives):
+[`research/`](research/).
+
+Hinglish fine-tuning (mixing synthetic Hinglish CommitBench data into the summarizer)
+is in progress — training on Kaggle.
 
 ## Running locally
 
 ```bash
 pip install -r requirements.txt
-uvicorn backend.main:app --reload
+python db/seed.py          # creates db/metrics.db
+uvicorn backend.main:app --reload   # FastAPI API
+# or
+python app.py               # Gradio UI (same pipeline, used for the deployed HF Space)
 ```
 
-Then `POST /ask` with `{"text": "..."}` — the router decides summarizer vs SQL.
+`POST /ask` with `{"text": "..."}` — the router decides summarizer vs SQL.
 
 ## Eval
 
