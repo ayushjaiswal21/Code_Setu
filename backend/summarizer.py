@@ -1,13 +1,17 @@
-"""Code diff -> commit message, via codet5-small fine-tuned on CommitBench
-ourselves (training/train_kernel.py, run on Kaggle T4). Beats the pretrained
-t5-small-commitbench baseline on our golden set: BLEU 2.59->5.25, ROUGE-L
-0.145->0.172 (see eval/RESULTS.md). Not yet fine-tuned on Hinglish data.
+"""Code diff -> commit message, via codet5-small fine-tuned on CommitBench, then
+continued on a mix of English + synthetic Hinglish data (training/train_hinglish_kernel.py,
+run on Kaggle T4) so one model handles both via the lang flag. English: BLEU
+2.59->5.94, ROUGE-L 0.145->0.179 (see eval/RESULTS.md). Hinglish quality is
+weaker (synthetic training data is a known-noisy signal, see
+research/hinglish-nlp.md) -- v1 of this fine-tune produced degenerate
+repeated-token output, fixed by scaling up the Hinglish sample 3k->10k and
+epochs 2->4.
 """
 import re
 from functools import lru_cache
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 
-MODEL_NAME = "ayushjaiswal18/codesetu-codet5-small-commitbench"
+MODEL_NAME = "ayushjaiswal18/codesetu-codet5-small-commitbench-hinglish"
 
 HINGLISH_PREFIX = {
     "en": "",
@@ -36,8 +40,6 @@ def _load():
 
 
 def summarize_diff(diff_text: str, lang: str = "en") -> str:
-    # shortcut: pretrained checkpoint isn't instruction-tuned, so the hinglish
-    # prefix is a no-op until we fine-tune on hinglish commit messages (Kaggle step)
     tokenizer, model = _load()
     prompt = HINGLISH_PREFIX.get(lang, "") + diff_text
     inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=512)

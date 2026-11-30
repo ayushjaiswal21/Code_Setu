@@ -7,16 +7,25 @@ against the actual DB (still small — see note below).
 
 | Feature | Metric | Pretrained baseline | Our fine-tune | Claude (strong LLM baseline) |
 |---|---|---|---|---|
-| Commit summarizer | BLEU | 2.59 (n=100) | **5.94 (n=100)** | 6.26 (n=20) |
-| Commit summarizer | ROUGE-L | 0.145 (n=100) | **0.179 (n=100)** | 0.241 (n=20) |
-| Commit summarizer | BERTScore F1 | - | **0.785 (n=100)** | 0.813 (n=20) |
-| Commit summarizer | LLM-judge (1-5, vs. actual diff) | - | **3.07 (n=30)** | - |
+| Commit summarizer (EN) | BLEU | 2.59 (n=100) | **6.16 (n=100)** | 6.26 (n=20) |
+| Commit summarizer (EN) | ROUGE-L | 0.145 (n=100) | **0.196 (n=100)** | 0.241 (n=20) |
+| Commit summarizer (EN) | BERTScore F1 | - | **0.785 (n=100)** | 0.813 (n=20) |
+| Commit summarizer (EN) | LLM-judge (1-5, vs. actual diff) | - | **3.07 (n=30)** | - |
+| Commit summarizer (Hinglish) | chrF++ | 16.46 (n=20)* | 12.77 (n=20) | - |
+| Commit summarizer (Hinglish) | BERTScore F1 (multilingual) | 0.672 (n=20)* | 0.646 (n=20) | - |
 | Text-to-SQL | Execution accuracy | 20.0% (2/10) | **35.0% (7/20)** | - |
 
 (Using Claude, not GPT-4o, as the strong-LLM comparison point — we have free access to
 it in this session, so it's the honest zero-cost choice; GPT-4o would need a paid API key.
 Claude's numbers are n=20, not the full n=100 golden set — see
 `eval/claude_baseline_summaries.jsonl`.)
+
+*The Hinglish "baseline" number is misleadingly high: that checkpoint had no Hinglish
+training at all, so it silently ignored the `lang="hi"` flag and output plain English --
+which happened to character-overlap with the English technical terms in our Hinglish
+references better than the new checkpoint's actual (weak) Hinglish attempts do. A model
+that ignores your language request isn't better than one that tries and does it
+poorly -- see the note below before reading the Hinglish row as a regression.
 
 **Claude is only marginally ahead of our fine-tuned 60M-parameter model on every metric**,
 despite being a vastly larger instruction-tuned model — consistent with the eval-harness
@@ -29,15 +38,15 @@ axis (BERTScore here) and ultimately human/LLM-judge review matter.
 ## Notes
 
 - **Fine-tuning worked**: `codet5-small` fine-tuned on 50k CommitBench train examples
-  (`training/train_kernel.py`, run on Kaggle T4, checkpoint at
-  `ayushjaiswal18/codesetu-codet5-small-commitbench` on HF Hub) more than doubles BLEU
-  (2.59 -> 5.94) and improves ROUGE-L (0.145 -> 0.179) over the pretrained
-  `t5-small-commitbench` baseline, independently verified by re-running
-  `eval/eval_summarizer.py` against the uploaded checkpoint (not just the kernel's
-  self-reported eval, which gave slightly different numbers: 5.25/0.172 — the gap is
-  from generation settings, not a measurement error). Still low in absolute terms (see
-  BLEU/ROUGE-understate-quality note below) but a real, reproducible improvement, and
-  `backend/summarizer.py` now uses this checkpoint.
+  (`training/train_kernel.py`, run on Kaggle T4) more than doubles BLEU (2.59 -> 5.94)
+  and improves ROUGE-L (0.145 -> 0.179) over the pretrained `t5-small-commitbench`
+  baseline, independently verified by re-running `eval/eval_summarizer.py` against
+  the uploaded checkpoint (not just the kernel's self-reported eval, which gave
+  slightly different numbers: 5.25/0.172 — the gap is from generation settings, not a
+  measurement error). Continued fine-tuning on English+Hinglish data (below) pushed it
+  further to 6.16/0.196. Checkpoint now at
+  `ayushjaiswal18/codesetu-codet5-small-commitbench-hinglish` on HF Hub,
+  `backend/summarizer.py` uses this checkpoint.
 
 - **Getting the Kaggle run working took 3 fixes**: internet access needed a manual
   toggle in the Kaggle UI (API's `enable_internet: true` in kernel-metadata.json didn't
@@ -76,6 +85,29 @@ axis (BERTScore here) and ultimately human/LLM-judge review matter.
   wrong column/aggregation (e.g. `avg(files_changed)` instead of `ORDER BY ... LIMIT 1`,
   or picking `commits` count instead of `DISTINCT module` count) -- suggests more
   Spider epochs or schema-specific few-shot examples in the prompt would help further.
+  **Update**: tried few-shot examples in the prompt first (zero Kaggle cost) -- it made
+  things much worse (35% -> 5%, see `training/test_fewshot_sql.py`), the small model
+  gets confused by multi-example prompts since it was trained on single-pair inputs.
+  More Spider epochs (8 -> 15) was the actual next step; see below.
+
+- **Hinglish fine-tune v1 produced degenerate output, v2 fixed it but quality is still
+  weak**: first attempt (3k synthetic Hinglish examples mixed with 20k English, 2
+  epochs) produced repeated-token garbage regardless of input ("karane karane ke lie
+  karem..."). Scaled up to 10k examples and 4 epochs -- the repetition is gone, English
+  quality held steady and even improved slightly (continued training helped both:
+  BLEU 5.94->6.16), but Hinglish output is still mostly a generic filler phrase with
+  English technical terms (file names, "Fix"/"Add") tacked on, not an accurate
+  Hindi-English description of the diff. chrF++/BERTScore for this checkpoint are
+  numerically *lower* than the pre-fix checkpoint's, which is misleading, not a
+  regression -- the pre-fix checkpoint scored higher only because it silently ignored
+  the Hinglish request and output plain English, which happened to overlap more with
+  the English technical terms in our references. **Honest status: Hinglish works
+  end-to-end (doesn't error, doesn't degenerate) but quality is not good** -- this is
+  the expected ceiling for a 60M-param model trained on a small, noisy synthetic
+  dataset (MarianMT translation + ITRANS transliteration, see
+  `research/hinglish-nlp.md` and `training/prep_hinglish_data.py`'s own quality
+  report). Real improvement needs better training data (more real/less synthetic
+  Hinglish text), not just more of the same noisy signal.
 
 - **n=20 (SQL) is still small** — enough to prove the pipeline runs end-to-end and that
   results aren't a fluke (the pretrained baseline's 20% was consistent across three
