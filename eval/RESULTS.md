@@ -88,7 +88,14 @@ axis (BERTScore here) and ultimately human/LLM-judge review matter.
   **Update**: tried few-shot examples in the prompt first (zero Kaggle cost) -- it made
   things much worse (35% -> 5%, see `training/test_fewshot_sql.py`), the small model
   gets confused by multi-example prompts since it was trained on single-pair inputs.
-  More Spider epochs (8 -> 15) was the actual next step; see below.
+  More Spider epochs (8 -> 15) was tried next -- it made things slightly **worse**
+  (35% -> 30%, independently verified, not just the kernel's self-reported number):
+  more epochs overfit harder to Spider's own schema patterns, generalizing slightly
+  worse to our unseen schema than 8 epochs did. **Kept the 8-epoch (35%) checkpoint
+  deployed, did not swap in the 15-epoch one.** Honest takeaway: for cross-domain
+  generalization specifically, "more training" isn't automatically better past some
+  point -- the useful next lever is probably more/better schema diversity in training
+  data, not more epochs on the same 166 schemas.
 
 - **Hinglish fine-tune v1 produced degenerate output, v2 fixed it but quality is still
   weak**: first attempt (3k synthetic Hinglish examples mixed with 20k English, 2
