@@ -1,0 +1,14 @@
+{
+  "id": "ayushjaiswal18/codesetu-finetune-final",
+  "title": "codesetu-finetune-final",
+  "code_file": "train_kernel_final.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

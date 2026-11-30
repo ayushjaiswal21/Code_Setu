@@ -68,6 +68,19 @@ axis (BERTScore here) and ultimately human/LLM-judge review matter.
   isn't reproducible the way BLEU/BERTScore are. `no_repeat_ngram_size=3` was required
   to stop degenerate token-repetition loops in generation.
 
+  **Fix progress**: shipped a cheap inference-time safety net first (flags, doesn't
+  silently serve, a summary whose verb contradicts the diff's net add/remove
+  direction -- `backend/summarizer.py`, zero retraining cost). Then tested the real
+  structural fix (`training/diff_restructure.py`: explicit REMOVED:/ADDED: blocks
+  instead of raw +/- lines) on a fresh retrain -- re-ran all 4 flagged backward
+  examples through it: 1 now genuinely correct, 2 went from actively-wrong to
+  vague-but-not-wrong, 1 still wrong (still says "fix typo" for a loader-reorder).
+  Also improved BLEU/ROUGE overall (6.16->7.84, 0.196->0.204) as a side effect. Real
+  improvement, not a full fix. This restructuring is being combined with the
+  Hinglish mix into one final retrain (`training/train_kernel_final.py`, running on
+  Kaggle) rather than deployed standalone, since the restructured-only checkpoint
+  was trained fresh and would have dropped Hinglish support.
+
 - **Text-to-SQL fine-tuning roughly doubled accuracy (20% -> 35-40%)**:
   `cssupport/t5-small-awesome-text-to-sql` (pretrained baseline) struggled with our
   2-table schema, picking wrong tables/columns or inventing joins that don't exist. We
@@ -91,11 +104,16 @@ axis (BERTScore here) and ultimately human/LLM-judge review matter.
   More Spider epochs (8 -> 15) was tried next -- it made things slightly **worse**
   (35% -> 30%, independently verified, not just the kernel's self-reported number):
   more epochs overfit harder to Spider's own schema patterns, generalizing slightly
-  worse to our unseen schema than 8 epochs did. **Kept the 8-epoch (35%) checkpoint
-  deployed, did not swap in the 15-epoch one.** Honest takeaway: for cross-domain
-  generalization specifically, "more training" isn't automatically better past some
-  point -- the useful next lever is probably more/better schema diversity in training
-  data, not more epochs on the same 166 schemas.
+  worse to our unseen schema than 8 epochs did. Tried adding Spider's validation
+  split (1034 more examples, same 166 schemas, more question variety) at 8 epochs
+  next, expecting the diversity to help -- it was **much worse** (20%, independently
+  verified): mixing train+validation apparently diluted/confused the signal rather
+  than adding useful diversity. **Kept the original 8-epoch, train-split-only
+  checkpoint deployed (35%) -- it remains the best of all three attempts.** Honest
+  takeaway: for cross-domain generalization specifically, neither "more epochs" nor
+  "more data from the same source" reliably helped here; real improvement likely
+  needs a genuinely different data source (e.g. a second cross-domain dataset), not
+  more of the same.
 
 - **Hinglish fine-tune v1 produced degenerate output, v2 fixed it but quality is still
   weak**: first attempt (3k synthetic Hinglish examples mixed with 20k English, 2
