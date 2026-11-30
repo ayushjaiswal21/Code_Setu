@@ -1,12 +1,12 @@
-"""Code diff -> commit message, via a T5-small fine-tuned on CommitBench.
-
-This is already fine-tuned for diff->commit-message (not yet fine-tuned on
-OUR data/Hinglish — that's the Kaggle fine-tuning step, see training/).
+"""Code diff -> commit message, via codet5-small fine-tuned on CommitBench
+ourselves (training/train_kernel.py, run on Kaggle T4). Beats the pretrained
+t5-small-commitbench baseline on our golden set: BLEU 2.59->5.25, ROUGE-L
+0.145->0.172 (see eval/RESULTS.md). Not yet fine-tuned on Hinglish data.
 """
 from functools import lru_cache
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 
-MODEL_NAME = "Nicolassuez/t5-small-commitbench"
+MODEL_NAME = "ayushjaiswal18/codesetu-codet5-small-commitbench"
 
 HINGLISH_PREFIX = {
     "en": "",
