@@ -103,7 +103,12 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
     model = AutoModelForSeq2SeqLM.from_pretrained(MODEL_NAME)
 
-    spider_train = load_dataset("xlangai/spider", split="train")
+    from datasets import concatenate_datasets
+
+    spider_train = concatenate_datasets([
+        load_dataset("xlangai/spider", split="train"),
+        load_dataset("xlangai/spider", split="validation"),
+    ])
     schemas = load_dataset("richardr1126/spider-schema", split="train")
     schema_by_db = {row["db_id"]: schema_str_to_create_table(row["Schema (values (type))"]) for row in schemas}
 
@@ -127,7 +132,7 @@ def main():
     args = Seq2SeqTrainingArguments(
         output_dir=OUT_DIR,
         per_device_train_batch_size=16,
-        num_train_epochs=15,
+        num_train_epochs=8,
         learning_rate=5e-5,
         logging_steps=200,
         save_strategy="epoch",
