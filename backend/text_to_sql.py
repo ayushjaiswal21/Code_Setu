@@ -1,8 +1,10 @@
 """Natural language question -> SQL -> execute against db/metrics.db -> NL answer.
 
-Uses a pretrained text-to-SQL T5 checkpoint, schema injected into the prompt.
-Includes an execution-feedback loop: if the generated SQL fails, retry once
-telling the model the error.
+Uses t5-small fine-tuned by us on Spider (cross-domain: 166 different schemas),
+so it generalizes to our own schema (never seen in training) instead of
+memorizing one -- see training/train_sql_kernel.py. Execution accuracy on our
+golden set: 20% (pretrained baseline) -> 40% (this checkpoint). Includes an
+execution-feedback loop: if the generated SQL fails, retry once.
 """
 import sqlite3
 from functools import lru_cache
@@ -13,7 +15,7 @@ from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 
 ALLOWED_TABLES = {"commits", "files"}
 
-MODEL_NAME = "cssupport/t5-small-awesome-text-to-sql"
+MODEL_NAME = "ayushjaiswal18/codesetu-t5-small-sql"
 DB_PATH = Path(__file__).parent.parent / "db" / "metrics.db"
 
 SCHEMA = """

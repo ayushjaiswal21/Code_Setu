@@ -3,15 +3,20 @@ English commit message to Hindi (Helsinki-NLP/opus-mt-en-hi, local/free), then
 transliterate Devanagari -> Roman script (indic-transliteration), since real
 Hinglish is written in Roman letters, not Devanagari. CPU-only, no paid API.
 
-Code-identifier tokens (camelCase, snake_case, numbers) are kept as-is rather than
-sent through translation, since real Hinglish commit messages keep code terms in
-English.
+Code-identifier tokens (camelCase, snake_case, numbers, known programming verbs) are
+dropped from the text BEFORE translation and appended verbatim afterward, rather than
+sent through translation -- an earlier version round-tripped them through MarianMT as
+placeholder tokens, which mangled them into phonetic Devanagari garbage (the model has
+no reason to pass an arbitrary all-caps placeholder through untouched). Never sending
+them to the model at all avoids that failure mode entirely, by construction.
 """
 import json
 import re
 import sys
 import time
 from pathlib import Path
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 from datasets import load_dataset
 from transformers import MarianMTModel, MarianTokenizer
@@ -21,32 +26,33 @@ from indic_transliteration.sanscript import transliterate
 MODEL_NAME = "Helsinki-NLP/opus-mt-en-hi"
 OUT_PATH = Path(__file__).parent / "hinglish_sample.jsonl"
 
-# shortcut: a token "looks technical" if it has camelCase/snake_case/digits/dots --
-# good enough heuristic, not a real code tokenizer; upgrade if quality demands it.
+# shortcut: a token "looks technical" if it has camelCase/snake_case/digits/dots, or
+# is a common programming verb -- good enough heuristic, not a real code tokenizer.
+PROGRAMMING_VERBS = {
+    "refactor", "refactored", "refactoring", "fix", "fixed", "fixes", "fixing",
+    "add", "added", "adding", "remove", "removed", "removing", "update", "updated",
+    "updating", "implement", "implemented", "merge", "merged", "revert", "reverted",
+}
 TECHNICAL_RE = re.compile(r"^[A-Za-z_]*[A-Z][a-z]|_|\d|\.[a-zA-Z]{2,4}$|^[a-z]+[A-Z]")
 
 
 def split_technical(message: str):
-    """Returns (translatable_text, placeholder_map) with technical tokens swapped
-    for placeholders so translation doesn't mangle them."""
+    """Returns (translatable_text, technical_tokens) -- technical tokens are removed
+    from the text to translate (not placeholder-substituted) and returned separately
+    to append after translation, so they're never exposed to the MT model at all."""
     tokens = message.split()
-    placeholder_map = {}
-    out_tokens = []
-    for i, tok in enumerate(tokens):
+    technical_tokens = []
+    translatable_tokens = []
+    for tok in tokens:
         bare = tok.strip(".,()[]:;'\"")
-        if bare and TECHNICAL_RE.search(bare) and len(bare) > 2:
-            key = f"XTOK{i}X"
-            placeholder_map[key] = tok
-            out_tokens.append(key)
+        is_technical = bare and (
+            bare.lower() in PROGRAMMING_VERBS or (TECHNICAL_RE.search(bare) and len(bare) > 2)
+        )
+        if is_technical:
+            technical_tokens.append(tok)
         else:
-            out_tokens.append(tok)
-    return " ".join(out_tokens), placeholder_map
-
-
-def restore_technical(text: str, placeholder_map: dict) -> str:
-    for key, original in placeholder_map.items():
-        text = text.replace(key, original)
-    return text
+            translatable_tokens.append(tok)
+    return " ".join(translatable_tokens), technical_tokens
 
 
 def build(n: int):
@@ -59,18 +65,27 @@ def build(n: int):
     results = []
     for ex in sample:
         msg = ex["message"].strip()
-        translatable, placeholders = split_technical(msg)
+        translatable, technical_tokens = split_technical(msg)
 
-        inputs = tokenizer(translatable, return_tensors="pt", truncation=True, max_length=128)
-        out_ids = model.generate(**inputs, max_length=128)
-        hindi = tokenizer.decode(out_ids[0], skip_special_tokens=True)
-        hindi = restore_technical(hindi, placeholders)
+        if translatable.strip():
+            inputs = tokenizer(translatable, return_tensors="pt", truncation=True, max_length=128)
+            out_ids = model.generate(**inputs, max_length=128)
+            hindi = tokenizer.decode(out_ids[0], skip_special_tokens=True)
+            roman = transliterate(hindi, sanscript.DEVANAGARI, sanscript.ITRANS)
+            # ITRANS escapes some punctuation with {} -- strip for readability
+            roman = roman.replace("{\\m+}", "").replace("{}", "")
+            # casual Hinglish typing drops vowel-length/retroflex case distinctions
+            roman = roman.lower()
+        else:
+            roman = ""
 
-        roman = transliterate(hindi, sanscript.DEVANAGARI, sanscript.ITRANS)
-        # ITRANS escapes some punctuation with {} -- strip for readability
-        roman = roman.replace("{\\m+}", "").replace("{}", "")
+        final = (roman + " " + " ".join(technical_tokens)).strip() if technical_tokens else roman
 
-        results.append({"diff": ex["diff"], "message_en": msg, "message_hinglish": roman})
+        # self-check: technical tokens are appended verbatim, never placeholder-substituted,
+        # so a leaked placeholder-looking token here would mean a regression in split_technical.
+        assert not re.search(r"\bXTOK\d+X\b", final), f"placeholder leaked into output: {final!r}"
+
+        results.append({"diff": ex["diff"], "message_en": msg, "message_hinglish": final})
 
     return results
 
