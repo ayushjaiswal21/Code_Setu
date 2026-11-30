@@ -1,11 +1,12 @@
-"""Prototype: same as train_kernel.py, but applies diff_restructure.restructure()
-to every diff before tokenization (REMOVED/ADDED blocks instead of raw +/- lines)
--- the "real fix" for the directionality bug in
-training/DIRECTIONALITY_FIX_DESIGN.md. NOT YET RUN on Kaggle; needs
-diff_restructure.py bundled alongside this script when pushed (same folder).
+"""Prototype: same as train_kernel.py, but applies restructure() to every diff
+before tokenization (REMOVED/ADDED blocks instead of raw +/- lines) -- the "real
+fix" for the directionality bug in training/DIRECTIONALITY_FIX_DESIGN.md.
+restructure() is inlined from training/diff_restructure.py (kept in sync by
+hand) because Kaggle script kernels only push the single code_file.
 """
 import json
 import random
+import re
 import subprocess
 import sys
 
@@ -28,7 +29,54 @@ from transformers import (
 import sacrebleu
 from rouge_score import rouge_scorer
 
-from diff_restructure import restructure
+FILE_RE = re.compile(r"^diff --git a/(\S+) b/\S+", re.M)
+HUNK_RE = re.compile(r"^@@ .*@@\s*(.*)$")
+
+
+def restructure(diff_text: str) -> str:
+    """Inlined from training/diff_restructure.py -- Kaggle script kernels only push
+    the single code_file, not other files in the same folder, so this can't be a
+    separate import."""
+    blocks = []
+    current_file = None
+    removed, added, hunk_context = [], [], []
+
+    def flush():
+        if removed or added:
+            parts = [f"FILE: {current_file}"] if current_file else []
+            if hunk_context:
+                parts.append("CONTEXT: " + " | ".join(hunk_context))
+            if removed:
+                parts.append("REMOVED:\n" + "\n".join(removed))
+            if added:
+                parts.append("ADDED:\n" + "\n".join(added))
+            blocks.append("\n".join(parts))
+        removed.clear()
+        added.clear()
+        hunk_context.clear()
+
+    for line in diff_text.splitlines():
+        file_m = FILE_RE.match(line)
+        if file_m:
+            flush()
+            current_file = file_m.group(1)
+            continue
+        if line.startswith("+++") or line.startswith("---") or line.startswith("index "):
+            continue
+        hunk_m = HUNK_RE.match(line)
+        if hunk_m:
+            if hunk_m.group(1):
+                hunk_context.append(hunk_m.group(1).strip())
+            continue
+        if line.startswith("+"):
+            added.append(line[1:])
+        elif line.startswith("-"):
+            removed.append(line[1:])
+        # unchanged context lines (no prefix) are dropped by design
+
+    flush()
+    return "\n\n".join(blocks)
+
 
 MODEL_NAME = "Salesforce/codet5-small"
 TRAIN_SUBSET = 50_000
