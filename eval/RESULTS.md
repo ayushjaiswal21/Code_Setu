@@ -10,6 +10,7 @@ overlap with the fine-tune's train data). SQL: n=10, hand-written + manually ver
 | Commit summarizer | BLEU | 2.59 (n=100) | **5.94 (n=100)** | 6.26 (n=20) |
 | Commit summarizer | ROUGE-L | 0.145 (n=100) | **0.179 (n=100)** | 0.241 (n=20) |
 | Commit summarizer | BERTScore F1 | - | **0.785 (n=100)** | 0.813 (n=20) |
+| Commit summarizer | LLM-judge (1-5, vs. actual diff) | - | **3.07 (n=30)** | - |
 | Text-to-SQL | Execution accuracy | 20.0% (2/10) | **40.0% (4/10)** | - |
 
 (Using Claude, not GPT-4o, as the strong-LLM comparison point — we have free access to
@@ -44,13 +45,19 @@ axis (BERTScore here) and ultimately human/LLM-judge review matter.
   version pin (Kaggle's preinstalled combo crashed loading codet5-small's
   RobertaTokenizer). Worth knowing for the next training run.
 
-- **Commit summarizer BLEU/ROUGE are still low in absolute terms**: the fine-tuned model
-  gets the general topic right but rarely matches reference phrasing closely. BERTScore
-  (0.785) tells a better story than BLEU alone, and the Claude comparison above shows
-  lexical metrics compress the gap between a 60M-param model and a frontier LLM more
-  than you'd expect. `no_repeat_ngram_size=3` was required to stop degenerate
-  token-repetition loops. LLM-as-judge is still not implemented (next step for a third
-  axis).
+- **LLM-as-judge (3.07/5, n=30) found something BLEU/ROUGE/BERTScore couldn't**:
+  judging the generated summary against the actual diff content (not lexical similarity
+  to the reference) surfaced that **4 of 30 summaries are confidently backward** — fluent,
+  template-shaped text stating the opposite of what the diff does (e.g. the diff *adds*
+  a prop, the summary says "remove"; a loader-reordering fix gets labeled "fix typo").
+  These read as plausible commit messages and would likely get partial lexical/embedding
+  credit, but a human reading the actual diff would call them wrong. This is concrete
+  evidence the model has learned commit-message *templates* more than diff
+  *comprehension* — the real limitation lexical metrics were hiding. See
+  `eval/LLM_JUDGE_METHOD.md` for the honest caveat: this was a one-time manual judging
+  pass by one agent, not a reusable automated script (no free LLM API available), so it
+  isn't reproducible the way BLEU/BERTScore are. `no_repeat_ngram_size=3` was required
+  to stop degenerate token-repetition loops in generation.
 
 - **Text-to-SQL fine-tuning doubled accuracy (20% -> 40%)**: `cssupport/t5-small-awesome-text-to-sql`
   (pretrained baseline) struggled with our 2-table schema, picking wrong tables/columns
