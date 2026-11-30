@@ -1,0 +1,14 @@
+{
+  "id": "ayushjaiswal18/codesetu-finetune-restructured",
+  "title": "codesetu-finetune-restructured",
+  "code_file": "train_kernel_v2_restructured.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}
