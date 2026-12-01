@@ -21,28 +21,31 @@ free Kaggle GPU for training, solo builder, want a real eval harness).
   (confirmed, no LangGraph needed at this scale), Docker on HF Spaces, eval-on-every-push
   as CI.
 
-## Already applied to the codebase
-- Summarizer baseline switched to `Nicolassuez/t5-small-commitbench` (was a generic code
-  summarizer, not commit-message-specific).
-- `sqlglot`-based validation (read-only, known-tables-only) added before any SQL executes.
-- `no_repeat_ngram_size=3` on both generate() calls (pretrained checkpoints were producing
-  degenerate repeated-token output without it).
-- Real 100-example golden set (`eval/build_golden_commits.py`) sampled from CommitBench's
-  TEST split, replacing the hand-written 5-example one — see `eval/RESULTS.md` for numbers.
-- `@spaces.GPU` decorator on the Gradio Space entry point (ZeroGPU hardware requires it;
-  free plan can't downgrade off ZeroGPU once assigned).
-- Fine-tuning CodeT5-small on CommitBench train split, running on Kaggle T4
-  (`training/train_kernel.py`, pushed via Kaggle API).
+## Status: all four research axes shipped and deployed
+
+- **Commit summarizer**: fine-tuned `codet5-small` on CommitBench, then continued on a
+  mix of English + synthetic Hinglish data with REMOVED/ADDED diff restructuring (fixes
+  most, not all, of an LLM-judge-found directionality bug — see `eval/RESULTS.md`).
+  `sqlglot`-validated text-to-SQL fine-tuned on Spider for cross-domain generalization.
+- **Eval harness**: all four axes from `eval-harness.md` are implemented — BLEU/ROUGE-L,
+  BERTScore, LLM-as-judge, and chrF++ for Hinglish. Full numbers in `eval/RESULTS.md`,
+  including negative results (more SQL training epochs made accuracy *worse*, documented
+  rather than hidden).
+- **Voice input**: still deferred per `voice-input.md` — not built.
+- **System architecture**: plain FastAPI + Gradio + rule-based router, as recommended;
+  no orchestration framework added.
+
+See `eval/RESULTS.md` for the full results table and `training/` for every fine-tuning
+script actually run (including the ones whose results weren't good enough to deploy).
 
 ## Decided against (and why)
 - **Issue/PR context injection**: CommitBench has no issue/PR-title field, so a model
   fine-tuned on it can't learn to use extra context in the prompt — prepending it anyway
   would be a no-op at best (like the current Hinglish prefix), dead plumbing at worst.
   Revisit only if we add a dataset that actually pairs diffs with issue context.
-
-## Not yet applied (next steps)
-- chrF++ metric path for Hinglish eval once Hinglish fine-tune exists.
-- Hinglish synthetic-CommitBench fine-tune (needs a free local translation step or a
-  second Kaggle job -- not started yet, no GPU-free way to do this on the dev machine).
-- Swap `backend/summarizer.py` to the Kaggle-trained checkpoint once it's done + beats
-  baseline on `eval/golden_commits.jsonl`.
+- **Few-shot examples in the SQL inference prompt**: tested, made accuracy much worse
+  (35% -> 5%) — the small model wasn't trained on multi-example prompts and gets
+  confused by them. See `training/test_fewshot_sql.py`.
+- **More SQL training epochs / mixing in Spider's validation split**: both tested,
+  both made cross-domain accuracy worse (35% -> 30% and -> 20% respectively) than the
+  original 8-epoch, train-split-only run. Kept the original.
