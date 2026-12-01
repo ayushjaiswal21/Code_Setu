@@ -76,10 +76,28 @@ axis (BERTScore here) and ultimately human/LLM-judge review matter.
   examples through it: 1 now genuinely correct, 2 went from actively-wrong to
   vague-but-not-wrong, 1 still wrong (still says "fix typo" for a loader-reorder).
   Also improved BLEU/ROUGE overall (6.16->7.84, 0.196->0.204) as a side effect. Real
-  improvement, not a full fix. This restructuring is being combined with the
-  Hinglish mix into one final retrain (`training/train_kernel_final.py`, running on
-  Kaggle) rather than deployed standalone, since the restructured-only checkpoint
-  was trained fresh and would have dropped Hinglish support.
+  improvement, not a full fix, on the restructured-only (English-only, no Hinglish)
+  checkpoint.
+
+  **Combining restructuring + Hinglish into one retrain did not pay off, kept the
+  earlier checkpoint deployed instead.** `training/train_kernel_final.py` trained
+  fresh on 50k restructured-English + 10k restructured-Hinglish examples together
+  (3 epochs). Result: BLEU 6.58 / ROUGE-L 0.190 -- roughly a wash vs the already-deployed
+  checkpoint (6.16 / 0.196), not the gain the standalone restructured run suggested.
+  Re-testing all 4 known-backward examples against the *already-deployed* checkpoint
+  (not the original pre-fix one) showed it had already picked up vague-but-not-wrong
+  phrasing on 2/4 through ordinary continued training -- the combined retrain was
+  actually *worse* on one of them (regressed to a confidently wrong "remove" verb) and
+  no better on the rest. Hinglish output quality also regressed: the combined run's
+  Hinglish generations collapsed to near-identical generic phrasing across different
+  diffs, less varied than the dedicated Hinglish run's. Likely cause: training fresh
+  for only 3 epochs with a 5:1 English:Hinglish ratio gave the model less exposure to
+  the Hinglish pattern than the dedicated continued-training run (4 epochs, 2:1 ratio,
+  starting from an already-good English checkpoint). **Kept
+  `ayushjaiswal18/codesetu-codet5-small-commitbench-hinglish` deployed** -- it remains
+  the best English+Hinglish combination found. Honest takeaway: a seemingly-obvious
+  "combine both validated fixes" step doesn't automatically compound -- worth testing
+  before deploying, which is what caught this.
 
 - **Text-to-SQL fine-tuning roughly doubled accuracy (20% -> 35-40%)**:
   `cssupport/t5-small-awesome-text-to-sql` (pretrained baseline) struggled with our
